@@ -2583,6 +2583,21 @@
     document.getElementById('status-line').innerHTML = '<span>Error al cargar</span>';
   }
 
+  const COPIA_KEY = 'panel-ultimo-estado';
+
+  function leerCopia() {
+    try { return JSON.parse(localStorage.getItem(COPIA_KEY) || 'null'); } catch (e) { return null; }
+  }
+
+  // Si el servidor falla o viene vacío: se conserva lo que está en pantalla o la última copia
+  function usarRespaldo(motivo) {
+    console.warn('Panel sin datos nuevos:', motivo);
+    if (ultimoEstadoJSON !== null) return;
+    const copia = leerCopia();
+    if (copia && copia.fecha) renderizarPanel(copia);
+    else mostrarError(motivo);
+  }
+
   function cargarDatos() {
     if (ultimoEstadoJSON === null) {
       document.getElementById('main-content').innerHTML = `<div class="estado-carga">Cargando datos del panel…</div>`;
@@ -2593,13 +2608,20 @@
       return;
     }
 
-    fetch(APPS_SCRIPT_URL)
+    fetch(APPS_SCRIPT_URL, { cache: 'no-store' })
       .then(res => {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
       })
-      .then(estado => renderizarPanel(estado))
-      .catch(err => mostrarError(err.message));
+      .then(estado => {
+        if (!estado || !estado.fecha) {
+          usarRespaldo('El servidor respondió sin datos. Probá de nuevo en unos minutos.');
+          return;
+        }
+        renderizarPanel(estado);
+        try { localStorage.setItem(COPIA_KEY, JSON.stringify(estado)); } catch (e) {}
+      })
+      .catch(err => usarRespaldo(err.message));
   }
 
   // ---------- MEDIOS VISIBLES (secciones Tandil y Nacionales) ----------
