@@ -493,6 +493,25 @@
     border: 1px solid var(--border);
   }
 
+  /* Recuadro "No posee foto": se muestra cuando la nota no trae imagen o la imagen no carga */
+  .item-thumb-vacia {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 2px;
+    color: var(--text-faint);
+    border-style: dashed;
+    font-size: 9.5px;
+    line-height: 1.1;
+    text-align: center;
+    user-select: none;
+  }
+  .item-thumb-vacia svg { width: 18px; height: 18px; flex-shrink: 0; }
+  html.modo-app .item-thumb-vacia { font-size: 11px; gap: 4px; }
+  html.modo-app .item-thumb-vacia svg { width: 22px; height: 22px; }
+
   .item-check {
     display: none;
     flex-shrink: 0;
@@ -2229,13 +2248,23 @@
   // ---------- MINIATURAS: respaldo si el sitio bloquea la imagen ----------
   // 1) Si la imagen original falla, se reintenta una vez a través de un proxy de imágenes
   //    (images.weserv.nl), que sirve para sitios que bloquean el uso de sus fotos en otras webs.
-  // 2) Si también falla, se quita la miniatura y queda solo el titular.
+  // 2) Si también falla (o la nota no trae foto), se muestra un recuadro "No posee foto".
   // Para desactivar el proxy: reemplazá en el <img> de abajo onerror="imgFallback(this)" por onerror="this.remove()".
+  const FOTO_VACIA_HTML =
+    '<span class="item-thumb item-thumb-vacia" role="img" aria-label="No posee foto">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="1.6"></circle>' +
+        '<path d="M21 16l-5-5-8 9"></path><path d="M3 3l18 18"></path></svg>' +
+      '<span>No posee foto</span>' +
+    '</span>';
+
   function imgFallback(img) {
     if (!img.dataset.proxy && img.dataset.orig) {
       img.dataset.proxy = '1';
       img.src = 'https://images.weserv.nl/?w=184&h=136&fit=cover&url=' + encodeURIComponent(img.dataset.orig);
     } else {
+      // También falló el proxy: en vez de borrar la miniatura, queda el recuadro "No posee foto"
+      img.insertAdjacentHTML('afterend', FOTO_VACIA_HTML);
       img.remove();
     }
   }
@@ -2255,7 +2284,7 @@
         const imgUrl = imgOrig.replace(/^http:\/\//i, 'https://');
         const miniatura = imgUrl
           ? `<img class="item-thumb" src="${escaparHtml(imgUrl)}" data-orig="${escaparHtml(imgOrig)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="imgFallback(this)">`
-          : '';
+          : FOTO_VACIA_HTML;
         return `<div class="item" data-texto="${tituloEscapado.toLowerCase()}" data-nueva="${i.esNueva ? '1' : '0'}" data-link="${linkEscapado}" data-titulo="${tituloEscapado}">
           <a class="item-link" href="${linkEscapado}" target="_blank" rel="noopener"><span class="item-check" aria-hidden="true"></span>${puntoNuevo}${miniatura}<span class="item-texto">${tituloEscapado}</span></a>
           <button class="copiar-btn" type="button" data-link="${linkEscapado}" aria-label="Copiar link" title="Copiar link">
